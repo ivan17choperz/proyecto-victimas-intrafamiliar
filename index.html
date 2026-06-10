@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Violencia Intrafamiliar · Colombia 2015-2024</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  </head>
+  <body>
+    <div id="app">
+      <!-- ── HEADER ── -->
+      <header>
+        <div class="header-band"></div>
+        <div class="header-inner">
+          <div class="header-left">
+            <span class="flag">🇨🇴</span>
+            <div class="header-title">
+              <h1>Violencia Intrafamiliar · Colombia</h1>
+              <p>Panel de análisis y predicción · 2015–2024 · datos.gov.co</p>
+            </div>
+          </div>
+          <div class="status-dot">
+            <span class="dot" :class="apiOk ? 'on' : 'off'"></span>
+            {{ apiOk ? 'API conectada' : 'API desconectada' }}
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <!-- ── ERROR ── -->
+        <div v-if="error" class="error-panel">
+          <div class="error-icon">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"
+              ></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+          </div>
+          <div class="error-title">No se pudo conectar al backend</div>
+          <div class="error-msg">{{ error }}</div>
+          <div class="error-steps">
+            <strong style="color: var(--txt)">Para iniciar la API:</strong
+            ><br />
+            1. Abre una terminal en la carpeta del proyecto<br />
+            2.
+            <code>pip install fastapi uvicorn requests pandas scikit-learn</code
+            ><br />
+            3. <code>uvicorn api_violencia:app --reload --port 8000</code><br />
+            4. Recarga esta página
+          </div>
+        </div>
+
+        <!-- ── CARGANDO ── -->
+        <template v-else-if="cargando">
+          <div class="kpi-grid">
+            <div v-for="i in 4" :key="i" class="kpi-card">
+              <div class="skeleton skel-kpi"></div>
+            </div>
+          </div>
+          <div class="charts-row charts-row-2">
+            <div class="chart-card">
+              <div class="skeleton skel-chart"></div>
+            </div>
+            <div class="chart-card">
+              <div class="skeleton skel-chart"></div>
+            </div>
+          </div>
+          <div class="charts-row charts-row-1">
+            <div class="chart-card">
+              <div class="skeleton skel-chart"></div>
+            </div>
+          </div>
+        </template>
+
+        <!-- ── CONTENIDO PRINCIPAL ── -->
+        <template v-else>
+          <!-- KPIs -->
+          <div class="kpi-grid">
+            <div class="kpi-card blue">
+              <div class="kpi-icon">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="3" y="10" width="4" height="11"></rect>
+                  <rect x="10" y="6" width="4" height="15"></rect>
+                  <rect x="17" y="13" width="4" height="8"></rect>
+                </svg>
+              </div>
+              <div class="kpi-label">Total casos registrados</div>
+              <div class="kpi-value">{{ fmt(resumen.total_casos) }}</div>
+              <div class="kpi-sub">{{ resumen.periodo }}</div>
+            </div>
+            <div class="kpi-card gold">
+              <div class="kpi-icon">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+                  <path d="M16 2v4"></path>
+                  <path d="M8 2v4"></path>
+                  <path d="M3 10h18"></path>
+                </svg>
+              </div>
+              <div class="kpi-label">Año con más casos</div>
+              <div class="kpi-value">{{ resumen.anio_pico }}</div>
+              <div class="kpi-sub">Punto más crítico</div>
+            </div>
+            <div class="kpi-card red">
+              <div class="kpi-icon">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M12 21s7-7.5 7-13a7 7 0 0 0-14 0c0 5.5 7 13 7 13z"
+                  ></path>
+                  <circle cx="12" cy="9" r="2.5"></circle>
+                </svg>
+              </div>
+              <div class="kpi-label">Departamento más afectado</div>
+              <div class="kpi-value" style="font-size: 16px; line-height: 1.3">
+                {{ resumen.departamento_mas_afectado }}
+              </div>
+              <div class="kpi-sub">Mayor concentración de casos</div>
+            </div>
+            <div class="kpi-card teal">
+              <div class="kpi-icon">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M4 19h16"></path>
+                  <path d="M4 15l4-4 4 4 8-8"></path>
+                </svg>
+              </div>
+              <div class="kpi-label">Variación 2015→2024</div>
+              <div class="kpi-value">
+                {{ resumen.variacion_pct > 0 ? '+' : '' }}{{
+                resumen.variacion_pct }}%
+              </div>
+              <span
+                class="kpi-badge"
+                :class="resumen.variacion_pct > 0 ? 'badge-up' : 'badge-neutral'"
+              >
+                {{ resumen.variacion_pct > 0 ? '▲ Aumento' : '▼ Reducción' }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Fila 1: Tendencia + Sexo -->
+          <div class="charts-row charts-row-2" style="margin-bottom: 20px">
+            <div class="chart-card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Evolución anual de casos</div>
+                  <div class="card-sub">Total de casos registrados por año</div>
+                </div>
+              </div>
+              <div class="chart-wrap chart-wrap-md">
+                <canvas id="chart-anio"></canvas>
+              </div>
+            </div>
+            <div class="chart-card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Distribución por sexo</div>
+                  <div class="card-sub">Porcentaje de víctimas</div>
+                </div>
+              </div>
+              <div class="chart-wrap chart-wrap-md">
+                <canvas id="chart-sexo"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fila 2: Departamentos -->
+          <div class="charts-row charts-row-1" style="margin-bottom: 20px">
+            <div class="chart-card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">
+                    Top 10 departamentos con más casos
+                  </div>
+                  <div class="card-sub">Acumulado 2015–2024</div>
+                </div>
+              </div>
+              <div class="chart-wrap chart-wrap-lg">
+                <canvas id="chart-departamento"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fila 3: Grupos de edad -->
+          <div class="charts-row charts-row-1" style="margin-bottom: 20px">
+            <div class="chart-card">
+              <div class="card-header">
+                <div>
+                  <div class="card-title">Casos por grupo de edad</div>
+                  <div class="card-sub">
+                    Distribución de víctimas según rango etario
+                  </div>
+                </div>
+              </div>
+              <div class="chart-wrap chart-wrap-md">
+                <canvas id="chart-edad"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- PREDICTOR -->
+          <div class="predictor-card">
+            <div class="predictor-title">
+              <span class="predictor-icon">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M3 17v2a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2"></path>
+                  <path d="M7 9l5 5 5-5"></path>
+                  <path d="M12 4v6"></path>
+                </svg>
+              </span>
+              Predictor de casos
+            </div>
+            <div class="predictor-sub">
+              Ingresa los parámetros y el modelo de IA estimará el número de
+              casos esperados.
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Año a predecir</label>
+                <input
+                  type="number"
+                  v-model.number="form.anio"
+                  min="2025"
+                  max="2030"
+                  placeholder="2025"
+                />
+              </div>
+              <div class="form-group">
+                <label>Departamento</label>
+                <select v-model="form.departamento">
+                  <option value="">Promedio nacional</option>
+                  <option
+                    v-for="d in opciones.departamentos"
+                    :key="d"
+                    :value="d"
+                  >
+                    {{ d }}
+                  </option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Sexo de la víctima</label>
+                <select v-model="form.sexo">
+                  <option value="">Todos</option>
+                  <option v-for="s in opciones.sexos" :key="s" :value="s">
+                    {{ s }}
+                  </option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Grupo de edad</label>
+                <select v-model="form.grupo_edad">
+                  <option value="">Todos</option>
+                  <option v-for="e in opciones.grupos_edad" :key="e" :value="e">
+                    {{ e }}
+                  </option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>&nbsp;</label>
+                <button
+                  class="btn-predict"
+                  @click="predecir"
+                  :disabled="prediciendo"
+                >
+                  {{ prediciendo ? 'Calculando…' : '⚡ Predecir' }}
+                </button>
+              </div>
+            </div>
+            <div v-if="resultado" class="prediction-result">
+              <div class="prediction-num">
+                {{ fmt(Math.round(resultado.prediccion)) }}
+              </div>
+              <div class="prediction-label">
+                casos estimados en <strong>{{ resultado.anio }}</strong>
+                {{ resultado.departamento !== 'Promedio nacional' ? '· ' +
+                resultado.departamento : '' }} {{ resultado.sexo !== 'Todos' ?
+                '· ' + resultado.sexo : '' }} {{ resultado.grupo_edad !==
+                'Todos' ? '· ' + resultado.grupo_edad : '' }}
+              </div>
+              <div class="prediction-meta">
+                📏 {{ resultado.confianza }} · Modelo: {{ resultado.modelo }}
+              </div>
+            </div>
+          </div>
+
+          <!-- MÉTRICAS DEL MODELO -->
+          <div class="metrics-bar">
+            <div class="metric-item">
+              <span class="metric-label">Modelo</span>
+              <span
+                class="metric-value"
+                style="font-size: 14px; margin-top: 4px"
+                >Random Forest</span
+              >
+            </div>
+            <div class="metrics-sep"></div>
+            <div class="metric-item">
+              <span class="metric-label">R² Score</span>
+              <span class="metric-value">{{ metricas.r2 }}</span>
+              <span class="metric-unit">1.0 = perfecto</span>
+            </div>
+            <div class="metrics-sep"></div>
+            <div class="metric-item">
+              <span class="metric-label">MAE</span>
+              <span class="metric-value">{{ fmt(metricas.mae) }}</span>
+              <span class="metric-unit">error prom. (casos)</span>
+            </div>
+            <div class="metrics-sep"></div>
+            <div class="metric-item">
+              <span class="metric-label">RMSE</span>
+              <span class="metric-value">{{ fmt(metricas.rmse) }}</span>
+              <span class="metric-unit">error cuadrático</span>
+            </div>
+            <div class="metrics-sep"></div>
+            <div class="metric-item">
+              <span class="metric-label">Árboles</span>
+              <span class="metric-value">{{ metricas.n_estimadores }}</span>
+              <span class="metric-unit">estimadores</span>
+            </div>
+            <div class="metrics-note">
+              Fuente: Instituto Nacional de Medicina Legal y Ciencias Forenses ·
+              datos.gov.co
+            </div>
+          </div>
+        </template>
+      </main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
